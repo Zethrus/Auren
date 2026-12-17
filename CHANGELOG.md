@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- **Phone remote over NetBird.** Auren now discovers both Tailscale and NetBird (100.64.0.0/10), binds its
+  phone server to each active VPN address on its verified interface, remembers each provider's address while
+  it is off, and generates interface-scoped ufw rules (`auren phone allow`) for NetBird alongside Tailscale.
+  Existing phone pairings and API v1 clients keep working; Android labels for NetBird follow in the app.
+
 ### Changed
 
 - **Calmer when something goes wrong.** Auren and Veyra no longer shake, flail or show X eyes on a red face:
