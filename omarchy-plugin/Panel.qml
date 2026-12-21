@@ -253,6 +253,25 @@ Panel {
     }
     onLoadFailed: root.phoneSt = ({})
   }
+  property var microphones: []
+  readonly property string microphone: st.microphone || "default"
+  readonly property bool micMissing: microphone !== "default" && !microphones.some(m => m.value === microphone)
+  Process {
+    id: micProc
+    command: [root.ctl, "microphones"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try { root.microphones = JSON.parse(text) } catch (e) { root.microphones = [] }
+      }
+    }
+  }
+  Timer {
+    running: root.opened && root.page === 2 && root.daemonAlive
+    interval: 3000; repeat: true; triggeredOnStart: true
+    onTriggered: if (!micPicker.popupOpen) micProc.running = true
+  }
+
   property var phones: []
   Process {
     id: phonesProc
@@ -775,6 +794,7 @@ Panel {
       { n: 1, adjust: function(dx) { root.nudge("volume", dx) } },
       { n: 1, adjust: function(dx) { root.nudge("pause", dx) } },
       { n: root.voiceActions.length, act: function(c) { root.runAction(root.voiceActions, c) } },
+      { n: 1, act: function() { micPicker.open() } },
       { n: 1, act: function() { root.toggleAutosend() } }
     ].concat(root.autosend ? [{ n: root.autosendDelays.length, act: function(c) { root.setAutosendAfter(root.autosendDelays[c].value) } }] : [])
     if (page === 3) return [
@@ -898,7 +918,7 @@ Panel {
     PanelKeyCatcher {
       id: keyCatcher
       anchors.fill: parent
-      blocked: vocabField.activeFocus
+      blocked: vocabField.activeFocus || micPicker.popupOpen
       onMoveRequested: function(dx, dy) { root.moveCursor(dx, dy) }
       onActivateRequested: root.activate()
       onCloseRequested: { if (root.confirmingUpdate) root.confirmingUpdate = false; else root.close() }
@@ -1402,6 +1422,19 @@ Panel {
 
             SectionTitle { text: "LISTENING" }
 
+            Dropdown {
+              id: micPicker
+              width: parent.width
+              label: root.micMissing ? "Microphone (disconnected, using system default)" : "Microphone"
+              options: [{ value: "default", label: "System Default" }].concat(root.microphones)
+              // Dropdown assigns value when picked. Keep following the daemon across reconnects.
+              Binding on value { value: root.micMissing ? "default" : root.microphone }
+              foreground: root.fg; fontFamily: root.font
+              hasCursor: root.has(7)
+              onHovered: function(h) { if (h) root.hover(7) }
+              onPopupOpenChanged: if (popupOpen) micProc.running = true
+              onChanged: function(v) { root.ctlRun(["microphone", v]) }
+            }
             Toggle {
               width: parent.width
               label: "Auto-send"
@@ -1409,9 +1442,9 @@ Panel {
                                          : "Reminds you to press Super+A after 3 s of quiet; sends after 12 s"
               checked: root.autosend
               foreground: root.fg; fontFamily: root.font
-              hasCursor: root.has(7)
+              hasCursor: root.has(8)
               onClicked: root.toggleAutosend()
-              onHovered: function(h) { if (h) root.hover(7) }
+              onHovered: function(h) { if (h) root.hover(8) }
             }
             Choice {
               width: parent.width
@@ -1420,9 +1453,9 @@ Panel {
               options: root.autosendDelays
               value: String(root.autosendAfter)
               foreground: root.fg; fontFamily: root.font
-              cursorIndex: root.has(8) ? root.cursorCol : -1
+              cursorIndex: root.has(9) ? root.cursorCol : -1
               onPicked: function(v) { root.setAutosendAfter(v) }
-              onHoveredIndex: function(i) { root.hover(8, i) }
+              onHoveredIndex: function(i) { root.hover(9, i) }
             }
           }
 
