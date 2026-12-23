@@ -1,18 +1,52 @@
 # Changelog
 
-## Unreleased
+## 0.1.16
 
 ### Added
 
-- **Phone remote over NetBird.** Auren now discovers both Tailscale and NetBird (100.64.0.0/10), binds its
-  phone server to each active VPN address as reported by that provider's client, remembers each provider's
-  address while it is off, and generates interface-scoped ufw rules (`auren phone allow`, using each VPN's
-  verified local interface) for NetBird alongside Tailscale.
-  Existing phone pairings and API v1 clients keep working; the Android app labels `via` as Tailscale, NetBird
-  or VPN, and older app releases show NetBird as Tailscale until updated.
+- **Neri, a third mascot:** a deep-sea jellyfish with a gold light in her bell and five tentacles, two of which
+  are her hands. She types, clicks, cups an ear, talks with her hands and falls asleep under her bell. Drag her
+  and she stretches from where you hold her, then wobbles back. Pick her on the panel's Mascot page (or in
+  Settings on the Mac); with "Voice follows mascot" on, she speaks with Everly.
+
+### Fixed
+
+- The mascot no longer does its happy jump right after asking a yes/no question. It waits for your answer.
+
+## 0.1.15
+
+### Added
+
+- **The phone remote works over NetBird too.** Tailscale stays the way to reach your PC from anywhere; if you
+  use NetBird instead (or as well), Auren finds it by itself, the panel and the app say which one a phone uses,
+  and "Let phones in" opens the firewall for it. When the app can't reach the PC it offers to open Tailscale or
+  NetBird, whichever you have, or to get Tailscale. Pairings you have keep working.
+
+## 0.1.14
+
+### Added
+
+- **Auren says what it's doing while a request takes a while.** After a couple of seconds you hear short lines
+  like "Opening WhatsApp." until the answer is ready. They come from what Auren actually does, never guesses.
+  Turn them off on the panel's Voice page, or with `auren config set voice.progress false`.
+- **Hold to talk.** Bind a key of your own to `auren-ctl start` on press and `auren-ctl stop` on release: nothing
+  sends while it's held, and letting go sends. Right Ctrl suits it; [docs/daemon.md](docs/daemon.md#hold-to-talk)
+  has the binding. Super+A still toggles.
+- **Tag people on Discord** ("tell Sam on Discord, and tag him"), with Auren's own browser extension. Auren tags
+  only when you ask for it.
 
 ### Changed
 
+- **Auren works where you can see it** (Linux, with Auren's own browser extension). A site you installed as a
+  web app is used in its own window, the page being worked on is brought to the screen and left there, one job
+  keeps to one tab, and on a full workspace a new window opens on an empty one.
+- **New Linux installs use Auren's own browser extension** (Auren Browser Use, or abu) for the browser tools.
+  Setup gets abu (or uses the one you installed) and opens the extension's Chrome Web Store page in your default
+  browser, with its link, where you click its Add button. Open Browser Use stays where it is
+  already set up, and on macOS.
+- **Moving from Open Browser Use to Auren's own extension.** On x86_64 Linux, the panel's Home page offers it once:
+  Switch opens the extension's page in the browser and profile Auren works in, and you click Add. The old extension
+  stays in use until the new one is connected. Not now hides the card; `auren browser switch` does the same later.
 - **Calmer when something goes wrong.** Auren and Veyra no longer shake, flail or show X eyes on a red face:
   they look sorry, in amber, and hold still. The phone app matches.
 - **Setup ends with what needs fixing.** `auren setup` used to finish with the whole `auren doctor` list. Now a
@@ -21,6 +55,8 @@
 
 ### Fixed
 
+- The voice model download shows its progress, speed and time left instead of a spinner that looked frozen on a
+  slow line. It uses four connections, drops one that goes quiet, and goes on where it stopped when it's run again.
 - Errors say what happened and what to do next, instead of showing the raw error: a key or account the speech
   service rejects, too many requests, no internet, a lost connection or a stopped microphone.
 - A listen that fails ends at once. A request whose end was lost is no longer sent half-finished.

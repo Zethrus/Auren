@@ -55,6 +55,12 @@ ShellRoot {
       if (kind === "failed") p.upd = { state: "failed", installed: installed,
         message: "install.sh failed (exit 3): see ~/.local/state/auren/update.log. Auren is back on 54ebe81." }
       var run = Quickshell.env("XDG_RUNTIME_DIR") + "/auren"
+      if (kind === "switchlive") { console.log("LIVE offered", p.switchOffer, p.switchShown, p.switchBrowser); p.runAction(p.switchActions, 0); return }
+      p.switchOffer = kind.indexOf("switch") === 0; p.switchStage = kind.split("_")[1] || ""
+      p.switchBrowser = "Helium"; p.switchOpened = true
+      p.switchUrl = "https://chromewebstore.google.com/detail/bmmgmgfkcpleokihmkckkpmfkipageam"
+      p.switchNote = "/usr/bin/abu is abu 0.1.1, and Auren needs 0.1.3 or newer: update it (on Arch: yay -S abu-bin), then run this again"
+      if (kind === "switchkeys") { p.cursorActive = true; p.inNav = false; p.cursorRow = 2; p.cursorCol = 0 }
       p.pairStage = ""; p.pairing = ({}); p.appShown = false
       if (kind === "app") { p.appLink = { qr: run + "/phone-app.png", version: "0.1.7",
         url: "https://github.com/kvm404/Auren/releases/download/v0.1.7/auren-phone-0.1.7.apk" }; p.appShown = true }
@@ -65,6 +71,17 @@ ShellRoot {
         firewall: "The firewall (ufw) keeps phones out on this Wi-Fi.", can_allow: true } }
       if (kind === "tsoff") p.phoneSt = { on: true, port: 8735, addrs: [{ ip: "192.168.1.20", via: "lan", ok: true }],
         missing: { tailscale: "Tailscale is off or logged out: tailscale up" }, connected: [] }
+      var ts = { ip: "100.101.102.103", via: "tailscale", ok: true }, nb = { ip: "100.83.4.5", via: "netbird", ok: true }
+      var lan = { ip: "192.168.1.20", via: "lan", ok: true }
+      if (kind === "both") p.phoneSt = { on: true, port: 8735, addrs: [ts, nb, lan], missing: {},
+        connected: [{ id: "a1b2c3", name: "Pixel 9", via: "tailscale" }, { id: "d4e5f6", name: "Galaxy Tab", via: "netbird" }] }
+      if (kind === "nbonly") p.phoneSt = { on: true, port: 8735, addrs: [nb, lan], connected: [{ id: "a1b2c3", name: "Pixel 9", via: "netbird" }],
+        missing: { tailscale: "Tailscale is off: tailscale up" } }
+      if (kind === "bothoff") p.phoneSt = { on: true, port: 8735, addrs: [lan], connected: [],
+        missing: { tailscale: "Tailscale is off: tailscale up", netbird: "NetBird is off: netbird up" } }
+      if (kind === "nbpair") { p.phoneSt = { on: true, port: 8735, addrs: [ts, nb, lan], missing: {}, connected: [] }
+        p.pairStage = "showing"; p.pairing = { qr: run + "/phone-pair.png", expires: now + 263,
+          where: [{ ip: ts.ip, via: "tailscale" }, { ip: nb.ip, via: "netbird" }, { ip: lan.ip, via: "lan" }], warn: "" } }
       if (kind === "nophone") { p.phoneSt = { on: false, idle: true }; p.phones = [] }
       if (kind === "refused") { p.vocabMessage = "\"herdr\" is already in the built-in list."; p.vocabOk = false }
       if (kind === "cursor") { p.cursorActive = true; p.inNav = false; p.cursorRow = 1; p.cursorCol = 1 }

@@ -3,7 +3,7 @@
 <p align="center">
   A voice assistant for Omarchy and macOS.<br>
   Talk to it, and it opens apps, plays music, messages friends and runs coding agents in herdr.<br>
-  Talk to it from your Android phone too, at home or anywhere over Tailscale or NetBird.
+  Talk to it from your Android phone too, at home or anywhere over Tailscale.
 </p>
 
 <p align="center">
@@ -25,11 +25,20 @@ mouse and keyboard.
 
 ## What's new
 
-**Instant volume, brightness and media.** Say "volume down", "mute" or "next song" and it happens at once,
-with no model in between.
+**Meet Neri, a third mascot.** She's a little jellyfish who types on a keyboard of light and stretches when you
+drag her. Pick her on the panel's Mascot page.
 
-**Better hearing.** herdr, Claude Code and Hyprland are spelled right, and the words on screen jump around
-less while you talk.
+**The phone remote works over NetBird too.** Tailscale stays the way to reach your PC from anywhere; if you use
+NetBird, Auren finds it by itself. When the app can't reach the PC, it offers to open Tailscale (or NetBird).
+
+**Auren talks while it works.** On a longer request you hear what it's doing ("Opening WhatsApp.") instead of
+silence. Hold to talk is there too, for a key of your own.
+
+**Its own browser extension** (Linux). New installs set up Auren Browser Use: you click Add once. If you use Open
+Browser Use, the panel's Home page offers the switch when you want it.
+
+**Easier setup.** The voice download shows its progress and picks up where it stopped, and setup ends with only
+what needs fixing.
 
 **On 0.1.11 or earlier, update before 1 February 2027.** AssemblyAI is retiring the speech model those
 versions use.
@@ -114,8 +123,8 @@ the PC does the work, with the same brain, tools and safety level as at the desk
 3. In the app, tap **Pair** and scan the QR code.
 
 The phone reaches the PC on the same Wi-Fi. To use it away from home, install
-[Tailscale](https://tailscale.com) or [NetBird](https://netbird.io) on both. The app moves between Wi-Fi
-and the VPN by itself, and you never need to pair again when the VPN comes or goes.
+[Tailscale](https://tailscale.com) on both ([NetBird](https://netbird.io) works too). The app moves between
+Wi-Fi and the VPN by itself, and you never need to pair again when the VPN comes or goes.
 
 In the app:
 
@@ -142,8 +151,8 @@ protocol.
 | **Ears** (speech to text) | AssemblyAI, only while you're talking. |
 | **Voice** (text to speech) | Gradium's Phonon, running on your own CPU, in four voices. |
 | **Coding agents** | herdr or the Herdr app (optional) |
-| **Browser** | Open Browser Use (optional) |
-| **Phone** | The Auren Android app, over your Wi-Fi, Tailscale or NetBird, with TLS pinned to your PC's own certificate (optional) |
+| **Browser** | [abu](https://github.com/kvm404/auren-browser-use); Open Browser Use on macOS and where it was already set up (optional) |
+| **Phone** | The Auren Android app, over your Wi-Fi or Tailscale (or NetBird), with TLS pinned to your PC's own certificate (optional) |
 
 Haiku is quick because Auren's tools do the heavy lifting. A simple answer comes back in about two
 seconds.

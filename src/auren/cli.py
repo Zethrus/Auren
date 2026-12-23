@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import sys
 
 from .brain import Brain, BrainError, CodexBrain, UsageLimit
@@ -230,11 +231,17 @@ def main() -> None:
         return update_main(a.args)
     if a.cmd == "voice-model":
         from .voice import VoiceModelMissing, download_model
+        from .voice_download import ProgressLine
+        line = ProgressLine(lambda text: print(text, end="", flush=True)) if sys.stdout.isatty() else None
         try:
-            print("voice model:", download_model())
+            print("voice model:", download_model(progress=line))
         except VoiceModelMissing as e:
-            print(f"{RED}{e}{END}")
+            print(f"{chr(10) if line and line.seen else ''}{RED}{e}{END}")
             return 1
+        except KeyboardInterrupt:
+            print("\nstopped: `auren voice-model` goes on from there", flush=True)
+            signal.signal(signal.SIGINT, signal.SIG_DFL)        # end by it, so a script that runs this stops too
+            signal.raise_signal(signal.SIGINT)
         _voice_load()
         return 0
     # This process runs its own tool runtime and session: confirmations and turns are its own.

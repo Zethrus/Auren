@@ -11,7 +11,7 @@ import qs.Ui
 //   click         the panel, laid out like Omarchy's settings panels: a header (status, Close), the
 //                 pages on the left, the page on the right, and Auren's on/off, restart and log below:
 //                   Home     the live mascot (click it to talk), status, Yes/No when it asks, last exchange, quick switches
-//                   Mascot   Auren or Veyra; speech bubble, sleep animation, voice follows mascot, fade, size
+//                   Mascot   Auren, Veyra or Neri; speech bubble, sleep animation, voice follows mascot, fade, size
 //                   Voice    spoken replies in English, spoken progress, voice (voiceChoices), speed, volume,
 //                            pause, test; listening: auto-send and its delay
 //                   Brain    auto / Claude / Codex, Claude's effort, how much it asks before risky actions, today's numbers
@@ -49,7 +49,8 @@ Panel {
   // ---- the mascots ----------------------------------------------------------------------------
   readonly property var mascots: [
     { kind: "auren", name: "Auren", tip: "hover-bot", color: "#F5B83D", voice: "Trevor", hello: "Hey, I'm Auren." },
-    { kind: "veyra", name: "Veyra", tip: "fox spirit", color: "#A08BF7", voice: "Juniper", hello: "Hi, I'm Veyra." }
+    { kind: "veyra", name: "Veyra", tip: "fox spirit", color: "#A08BF7", voice: "Juniper", hello: "Hi, I'm Veyra." },
+    { kind: "neri", name: "Neri", tip: "jellyfish", color: "#8C86E8", voice: "Everly", hello: "Hi, I'm Neri." }
   ]
   function mascotOf(k) { return mascots.find(function(m) { return m.kind === k }) }
   readonly property string kind: mascotOf(mascotPrefs.mascot) ? mascotPrefs.mascot : "auren"
@@ -57,6 +58,12 @@ Panel {
   readonly property color accent: mascot.color
   function mascotFile(k) {
     return "file://" + dataDir + "/mascot/mascots/" + k + "/" + k.charAt(0).toUpperCase() + k.slice(1) + ".qml"
+  }
+  // The unit for a live mascot in a w x h box: whole or half pixels. A tall one (Neri) comes out smaller; the
+  // empty rows above a head may stick out of the box.
+  function mascotUnit(item, w, h) {
+    var tall = item.implicitHeight / item.u - item.padTop - 1
+    return Math.floor(Math.min(w / 24, h / Math.max(18, tall + 3)) * 2) / 2
   }
 
   // ---- auren's state ------------------------------------------------------------------------
@@ -97,7 +104,7 @@ Panel {
   readonly property var tts: st.tts || ({ speed: 1.0, volume: 1.0, pause: 0.0 })
   // Phonon's voices Auren offers, the default first: the same list as VOICES in src/auren/voice.py.
   readonly property var voiceChoices: [
-    { value: "Everly", label: "Everly", tip: "US female, the default: click to hear her" },
+    { value: "Everly", label: "Everly", tip: "US female, the default and Neri's voice: click to hear her" },
     { value: "Juniper", label: "Juniper", tip: "US female, Veyra's voice: click to hear her" },
     { value: "Hugh", label: "Hugh", tip: "UK male: click to hear him" },
     { value: "Trevor", label: "Trevor", tip: "US male, Auren's voice: click to hear him" }
@@ -179,6 +186,7 @@ Panel {
     JsonAdapter {
       id: panelPrefs
       property bool notifyUpdates: true   // a notification when a new version is out (once per version)
+      property bool offerSwitch: true     // Home's card about Auren's own browser extension (Not now: false)
     }
   }
 
@@ -227,6 +235,7 @@ Panel {
   onOpenedChanged: {
     if (!opened) { confirmingUpdate = false; unpairAsk = ""; appShown = false; cancelPairing(); return }
     historyProc.running = false; historyProc.running = true
+    checkSwitch()
     cursorActive = false
     now = Date.now() / 1000
     if (page === 6) checkIfStale()
@@ -284,6 +293,9 @@ Panel {
     }
   }
   function loadPhones() { phonesProc.running = false; phonesProc.running = true }
+  function listJoin(items, word) {     // "a", "a and b", "a, b and c"
+    return items.length < 2 ? items.join("") : items.slice(0, -1).join(", ") + " " + word + " " + items[items.length - 1]
+  }
   function viaName(v) { return v === "tailscale" ? "Tailscale" : v === "netbird" ? "NetBird" : "Wi-Fi" }
   function connectedVia(id) {
     var c = (root.phoneSt.on ? root.phoneSt.connected || [] : []).find(function(x) { return x.id === id })
@@ -291,39 +303,37 @@ Panel {
   }
   readonly property string phoneStatus: {
     if (!root.daemonAlive) return "Auren is off, so the phone can't reach it."
-    if (root.phoneSt.on) return "Listening on " + (root.phoneSt.addrs || []).filter(function(a) { return a.ok })
-                                  .map(function(a) { return root.viaName(a.via) + " (" + a.ip + ")" }).join(" and ") + "."
+    if (root.phoneSt.on) return "Listening on " + root.listJoin((root.phoneSt.addrs || []).filter(function(a) { return a.ok })
+                                  .map(function(a) { return root.viaName(a.via) + " (" + a.ip + ")" }), "and") + "."
     if (root.phoneSt.idle || root.phoneSt.on === undefined) return "Not listening: no phone is paired. Pair one to start."
     return "Not listening: " + (root.phoneSt.why || "the phone server is off") + "."
   }
-  // A VPN is installed but off: a phone then reaches the PC only on this Wi-Fi, and one paired now gets no
-  // address for that VPN (auren phone pair says the same).
+  // No VPN is on, and one is installed: a phone then reaches the PC only on this Wi-Fi, and one paired now gets
+  // no address for it (auren phone pair says the same, phone.vpn_warn).
   readonly property string vpnWarn: {
     var missing = root.phoneSt.missing || {}
-    var addrs = root.phoneSt.addrs || []
-    var names = { "tailscale": "Tailscale", "netbird": "NetBird" }
+    var names = { "tailscale": "Tailscale", "netbird": "NetBird" }      // Tailscale first
     var ups = { "tailscale": "tailscale up", "netbird": "netbird up" }
-    var active = addrs.filter(function(a) { return a.ok && names[a.via] }).map(function(a) { return a.via })
-    var out = []
+    if ((root.phoneSt.addrs || []).some(function(a) { return a.ok && names[a.via] })) return ""    // phones use it
+    var off = [], notes = []
     for (var k in names) {
       var why = missing[k] || ""
       if (!why || why.indexOf("isn't installed") >= 0) continue
-      if (why.indexOf("same address") >= 0 || why.indexOf("outside") >= 0 || why.indexOf("interface") >= 0) {
-        out.push(names[k] + ": " + why + ".")
-        continue
-      }
-      var others = active.filter(function(x) { return x !== k }).map(function(x) { return names[x] })
-      if (others.length)
-        out.push(names[k] + " is off on this PC; phones reach it over " + others.join(" and ") + " for now. Turn it on ("
-                 + ups[k] + ") to use it too.")
-      else if ((missing.lan || "").indexOf("off (phone.lan = false)") === 0)
-        out.push(names[k] + " is off on this PC, so phones can't reach it from elsewhere until it is on (" + ups[k] + ").")
-      else
-        out.push(names[k] + " is off on this PC: phones reach it only on this Wi-Fi for now. Turn it on (" + ups[k]
-                 + ") to use the phone from anywhere; phones find the PC there by themselves.")
+      if (why.indexOf("same address") >= 0 || why.indexOf("outside") >= 0 || why.indexOf("interface") >= 0)
+        notes.push(names[k] + ": " + why + ".")
+      else off.push(k)
     }
-    return out.join(" ")
+    if (off.length) {
+      var who = root.listJoin(off.map(function(k) { return names[k] }), "and")
+      var how = off.map(function(k) { return ups[k] }).join(", or ")
+      notes.unshift(who + (off.length > 1 ? " are" : " is") + " off on this PC, so "
+        + ((missing.lan || "").indexOf("off (phone.lan = false)") === 0 ? "phones can't reach it yet. "
+           : "phones reach it only on this Wi-Fi for now. ")
+        + "Turn " + (off.length > 1 ? "one" : "it") + " on (" + how + ") to use the phone from anywhere; phones find the PC there by themselves.")
+    }
+    return notes.join(" ")
   }
+
 
   // Pairing: auren phone pair --json writes the QR code (a PNG) and prints a line for it, then one when a
   // phone paired or the code expired. Cancel (or closing the panel) stops it, and the code stops working.
@@ -502,6 +512,94 @@ Panel {
     vocabRun(["add", w])
   }
   function removeVocab(w) { vocabRun(["remove", w]) }
+
+  // ---- Auren's own browser extension (auren browser switch) ----------------------------------------
+  // Home offers it to people on Open Browser Use. The panel closes when they go to the browser to click Add, so
+  // the switch goes on without it (a notification says when it's done), and the card shows where it is.
+  property bool switchOffer: false
+  property bool switchChecked: false      // a no is kept while the shell runs; an offer is asked about again
+  property bool switchCancelled: false    // what the cancelled run still says doesn't count
+  property string switchStage: ""         // "", "getting", "waiting", "done", "timeout", "error"
+  property string switchBrowser: ""
+  property string switchUrl: ""
+  property string switchNote: ""
+  property bool switchOpened: false
+  readonly property bool switchShown: switchStage !== "" || (switchOffer && panelPrefs.offerSwitch)
+  Process {
+    id: switchCheck
+    command: [root.aurenBin, "browser", "switch", "--check", "--json"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var r
+        try { r = JSON.parse(String(text || "").trim()) } catch (e) { return }
+        root.switchChecked = true
+        root.switchOffer = r.offer === true
+        root.switchBrowser = r.browser || ""
+      }
+    }
+  }
+  function checkSwitch() {
+    if ((!switchChecked || switchOffer) && !switchProc.running && panelPrefs.offerSwitch && !switchCheck.running) switchCheck.running = true
+  }
+  Process {
+    id: switchProc
+    command: [root.aurenBin, "browser", "switch", "--json", "--notify", "--wait", "900"]
+    stdout: SplitParser {
+      onRead: function(line) {
+        var m
+        try { m = JSON.parse(line) } catch (e) { return }
+        if (root.switchCancelled && m.step !== "done") return       // done: it was too late to cancel
+        if (m.browser) root.switchBrowser = m.browser
+        if (m.error) { root.switchStage = "error"; root.switchNote = m.error; return }
+        if (m.step === "waiting") { root.switchUrl = m.url; root.switchOpened = m.opened }
+        if (m.step === "done") root.switchOffer = false
+        root.switchStage = m.step
+      }
+    }
+    // A command that can't start ends without onExited; its last lines had their chance first.
+    onRunningChanged: if (!running) Qt.callLater(function() {
+      if (root.switchCancelled) { root.switchChecked = false; root.checkSwitch() }
+      if (switchProc.running || (root.switchStage !== "getting" && root.switchStage !== "waiting")) return
+      root.switchStage = "error"
+      root.switchNote = "The switch stopped. auren browser switch in a terminal says why."
+    })
+  }
+  function startSwitch() {
+    if (switchProc.running) return
+    switchNote = ""; switchCancelled = false; switchStage = "getting"
+    switchProc.running = true
+  }
+  function cancelSwitch() { switchStage = ""; switchCancelled = true; if (switchProc.running) switchProc.signal(15) }
+  function hideSwitch() { switchStage = ""; panelPrefs.offerSwitch = false; panelPrefsFile.writeAdapter() }
+  readonly property string switchTitle: ({
+    getting: "Getting it ready…",
+    waiting: "Click Add in " + switchBrowser,
+    done: "Auren Browser Use is connected",
+    timeout: "It wasn't added yet",
+    error: "The switch didn't work"
+  })[switchStage] || "Auren has its own browser extension now"
+  readonly property string switchText: ({
+    getting: "Open Browser Use keeps working until the new one is connected.",
+    waiting: switchOpened ? "Its page is open there: click “Add to …”, then “Add extension”. No page? Open this link:"
+                          : "Open this link there, then click “Add to …” and “Add extension”:",
+    done: "You can remove Open Browser Use from " + switchBrowser + " now.",
+    timeout: "Nothing changed: Auren still uses Open Browser Use.",
+    error: switchNote + "\nNothing changed: Auren still uses Open Browser Use."
+  })[switchStage] || "Switch from Open Browser Use to Auren Browser Use. It takes about a minute: you click Add once."
+  readonly property var switchActions: {
+    var notNow = { label: "Not now", icon: "󰅖", tip: "Hides this. Later: auren browser switch", run: root.hideSwitch }
+    var cancel = { label: "Cancel", icon: "󰅖", tip: "Keep Open Browser Use", run: root.cancelSwitch }
+    switch (switchStage) {
+      case "getting": return [cancel]
+      case "waiting": return [{ label: "Copy link", icon: "󰆏", tip: "Copy the extension's link",
+                                run: function() { Quickshell.execDetached(["wl-copy", root.switchUrl]) } }, cancel]
+      case "done": return [{ label: "OK", icon: "󰄬", run: function() { root.switchStage = "" } }]
+      case "timeout": case "error": return [{ label: "Try again", icon: "󰑓", run: root.startSwitch }, notNow]
+    }
+    return [{ label: "Switch", icon: "󰖟", tip: "Opens the extension's page in " + switchBrowser,
+             enabled: !switchProc.running, run: root.startSwitch }, notNow]
+  }
 
   // ---- updates (auren update) -------------------------------------------------------------------
   property var upd: ({})
@@ -833,12 +931,15 @@ Panel {
     return [{ n: 1, act: function() { root.talk() } }]
       .concat(root.awaiting ? [{ n: 2, act: function(c) { root.answer(c === 0) } }] : [])
       .concat([{ n: root.quickActions.length, act: function(c) { root.runAction(root.quickActions, c) } }])
+      .concat(root.switchShown ? [{ n: root.switchActions.length, act: function(c) { root.runAction(root.switchActions, c) } }] : [])
   }
   readonly property int quickRow: awaiting ? 2 : 1       // Home's rows: the mascot, [Yes/No while it asks], quick actions
   readonly property var rows: pageRows.concat([{ n: footerActions.length, act: function(c) { root.runAction(root.footerActions, c) } }])
   readonly property int footerRow: rows.length - 1
-  onRowsChanged: {
-    cursorRow = Math.min(cursorRow, rows.length - 1)
+  property int lastFooter: -1
+  onRowsChanged: {      // a row that comes or goes leaves the cursor on the footer if it was there
+    cursorRow = cursorRow === lastFooter ? rows.length - 1 : Math.min(cursorRow, rows.length - 1)
+    lastFooter = rows.length - 1
     cursorCol = Math.min(cursorCol, rows[cursorRow].n - 1)
   }
   property bool cursorActive: false
@@ -1070,7 +1171,7 @@ Panel {
                   active: root.opened && root.page === 0
                   anchors.centerIn: parent
                   source: root.mascotFile(root.kind)
-                  onLoaded: item.u = Math.floor(heroBox.width / 24 * 2) / 2
+                  onLoaded: item.u = root.mascotUnit(item, heroBox.width, heroBox.height)
                 }
                 Binding { target: hero.item; property: "mood"; value: root.mood === "off" ? "idle" : root.mood; when: hero.status === Loader.Ready }
                 Binding { target: hero.item; property: "off"; value: root.mood === "off"; when: hero.status === Loader.Ready }
@@ -1194,6 +1295,44 @@ Panel {
                 elide: Text.ElideRight
               }
             }
+
+            Card {      // people on Open Browser Use: Auren's own extension
+              visible: root.switchShown
+              implicitHeight: switchBox.implicitHeight + Style.space(24)
+              Column {
+                id: switchBox
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.margins: Style.space(12)
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.space(6)
+                Text {
+                  width: parent.width
+                  text: root.switchTitle
+                  color: root.fg
+                  font.family: root.font
+                  font.pixelSize: Style.font.bodySmall
+                  font.bold: true
+                  wrapMode: Text.Wrap
+                }
+                Caption { text: root.switchText }
+                Caption {
+                  visible: root.switchStage === "waiting"
+                  text: root.switchUrl
+                  color: root.fg
+                  wrapMode: Text.WrapAnywhere
+                }
+                Item { width: 1; height: Style.space(2) }
+                Choice {
+                  width: parent.width
+                  options: root.asOptions(root.switchActions)
+                  foreground: root.fg; fontFamily: root.font
+                  cursorIndex: root.has(root.quickRow + 1) ? root.cursorCol : -1
+                  onPicked: function(v, i) { root.runAction(root.switchActions, i) }
+                  onHoveredIndex: function(i) { root.hover(root.quickRow + 1, i) }
+                }
+              }
+            }
           }
 
           // ---------------- Mascot ----------------
@@ -1234,7 +1373,7 @@ Panel {
                       active: root.opened && root.page === 1
                       anchors.centerIn: parent
                       source: root.mascotFile(card.modelData.kind)
-                      onLoaded: { item.u = Math.floor(preview.height / 18 * 2) / 2; item.sleepAnimation = false }
+                      onLoaded: { item.u = root.mascotUnit(item, preview.width, preview.height); item.sleepAnimation = false }
                     }
                     Binding { target: previewLoader.item; property: "hovered"; value: cardMouse.containsMouse; when: previewLoader.status === Loader.Ready }
                   }
@@ -1300,7 +1439,7 @@ Panel {
             Toggle {
               width: parent.width
               label: "Voice follows mascot"
-              description: root.mascots.map(function(m) { return m.name + " speaks with " + m.voice }).join(", ")
+              description: root.mascots.map(function(m) { return m.name + ": " + m.voice }).join(", ")
               checked: mascotPrefs.matchVoice
               foreground: root.fg; fontFamily: root.font
               hasCursor: root.has(3)
@@ -1678,7 +1817,7 @@ Panel {
             visible: root.page === 5
 
             SectionTitle { text: "PHONE" }
-            Caption { text: "Talk to Auren from the Auren app on your Android phone: on this Wi-Fi, or anywhere over Tailscale or NetBird." }
+            Caption { text: "Talk to Auren from the Auren app on your Android phone: on this Wi-Fi, or anywhere over Tailscale (or NetBird)." }
 
             Card {
               implicitHeight: phoneStatusText.implicitHeight + Style.space(20)
@@ -1773,7 +1912,7 @@ Panel {
                 Caption {
                   text: "It works once, for " + Math.floor(root.pairLeft / 60) + ":" + ("0" + root.pairLeft % 60).slice(-2)
                         + " more, from a phone on "
-                        + (root.pairing.where || []).map(function(a) { return root.viaName(a.via) + " (" + a.ip + ")" }).join(" or ")
+                        + root.listJoin((root.pairing.where || []).map(function(a) { return root.viaName(a.via) + " (" + a.ip + ")" }), "or")
                         + "."
                 }
                 Caption {

@@ -4,13 +4,14 @@ import "../../mascot/mascots/common"
 
 // The pointer can be anywhere relative to the body: the bar panel measures it from its card, and the
 // desktop mascot follows it across the screen. The eyes must stay on the face and point towards it.
-// Both mascots take lookX/lookY from MascotBase.
+// Every mascot takes lookX/lookY from MascotBase.
 Item {
   width: 400; height: 400
 
   MascotBase { id: base; hovered: true }
   MascotBase { id: watcher; watching: true }
   MascotBase { id: broken }
+  MascotBase { id: talker }
 
   TestCase {
     name: "MascotEyes"
@@ -48,6 +49,17 @@ Item {
       compare(broken.eyeShape, "sad")
       broken.poke()                     // a click still makes it hop, not smile
       verify(!broken.happy)
+    }
+    function test_a_question_waits_for_its_answer_before_any_joy() {
+      talker.mood = "speaking"
+      talker.mood = "idle"              // shell.qml hands over the mood before awaiting
+      talker.awaiting = true
+      wait(50)
+      verify(!talker.happy)
+      talker.awaiting = false
+      talker.mood = "speaking"
+      talker.mood = "idle"              // no question this time
+      tryVerify(() => talker.happy)
     }
     function test_watching_follows_only_when_idle_or_speaking() {
       watcher.pointerX = -5     // far left

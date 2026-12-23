@@ -71,7 +71,7 @@ The other way, and the one for working on Auren, is to run the installer from a 
 `auren setup` does, and links `auren` and `auren-ctl` into `~/.local/bin`:
 
 ```bash
-git clone --branch v0.1.13 --depth 1 https://github.com/kvm404/Auren.git auren
+git clone --branch v0.1.16 --depth 1 https://github.com/kvm404/Auren.git auren
 cd auren && ./install-macos.sh
 ```
 
@@ -113,7 +113,7 @@ Restart Auren and Quit Auren.
 | Page | |
 |---|---|
 | Home | The mascot (click it to talk), what Auren is doing, a Yes/No when it asks, what setup still needs, quick switches, the last exchange |
-| Mascot | Auren or Veyra (each with its own voice, if you want), the speech bubble, the sleep animation, showing it, how faded it gets, its size and place |
+| Mascot | Auren, Veyra or Neri (each with its own voice, if you want), the speech bubble, the sleep animation, showing it, how faded it gets, its size and place |
 | Voice | Spoken replies, the voice, speed, volume, the pause between sentences, a test; Send when I stop talking and after how long |
 | Brain | Who answers (Auto, Claude, Codex), how hard it thinks, how much Auren asks before risky actions, today's numbers |
 | Vocabulary | Names and words Auren should listen for |
@@ -139,8 +139,8 @@ The Android app works with Auren on a Mac as it does on Omarchy ([Phone remote](
 3. The paired phones are listed below, with **Unpair**.
 
 The phone reaches the Mac on the same Wi-Fi. To use it from anywhere, install
-[Tailscale](https://tailscale.com/download/mac) or [NetBird](https://netbird.io) on both and turn it on
-from its menu bar icon.
+[Tailscale](https://tailscale.com/download/mac) on both and turn it on from its menu bar icon
+([NetBird](https://netbird.io) works too).
 
 **The firewall.** If the macOS firewall is on (System Settings → Network → Firewall), macOS asks once,
 when Auren first listens for a phone, whether **python3.x** (Auren's Python; it may say **Auren**) may
